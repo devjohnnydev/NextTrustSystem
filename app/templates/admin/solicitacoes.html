@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Solicitações de Empresas - NextTrust{% endblock %}
+
+{% block content %}
+<h2><i class="bi bi-building"></i> Solicitações de Cadastro de Empresas</h2>
+
+<div class="card mt-4">
+    <div class="card-body">
+        <form method="GET" class="mb-3">
+            <label class="form-label">Filtrar por status:</label>
+            <select name="status" class="form-select w-auto d-inline" onchange="this.form.submit()">
+                <option value="PENDENTE" {% if status_filter == 'PENDENTE' %}selected{% endif %}>Pendentes</option>
+                <option value="APROVADA" {% if status_filter == 'APROVADA' %}selected{% endif %}>Aprovadas</option>
+                <option value="REPROVADA" {% if status_filter == 'REPROVADA' %}selected{% endif %}>Reprovadas</option>
+                <option value="TODAS" {% if status_filter == 'TODAS' %}selected{% endif %}>Todas</option>
+            </select>
+        </form>
+
+        {% if solicitacoes %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Empresa</th>
+                        <th>CNPJ</th>
+                        <th>Responsável</th>
+                        <th>Email</th>
+                        <th>Data</th>
+                        <th>Status</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sol in solicitacoes %}
+                    <tr>
+                        <td>{{ sol.id }}</td>
+                        <td>{{ sol.company_name }}</td>
+                        <td>{{ sol.cnpj }}</td>
+                        <td>{{ sol.contact_name }}</td>
+                        <td>{{ sol.email }}</td>
+                        <td>{{ sol.created_at.strftime('%d/%m/%Y') }}</td>
+                        <td>
+                            {% if sol.status.value == 'PENDENTE' %}
+                            <span class="badge bg-warning">Pendente</span>
+                            {% elif sol.status.value == 'APROVADA' %}
+                            <span class="badge bg-success">Aprovada</span>
+                            {% else %}
+                            <span class="badge bg-danger">Reprovada</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if sol.status.value == 'PENDENTE' %}
+                            <form method="POST" action="{{ url_for('admin.aprovar_solicitacao', id=sol.id) }}" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-success">
+                                    <i class="bi bi-check-circle"></i> Aprovar
+                                </button>
+                            </form>
+                            <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#reprovarModal{{ sol.id }}">
+                                <i class="bi bi-x-circle"></i> Reprovar
+                            </button>
+                            
+                            <div class="modal fade" id="reprovarModal{{ sol.id }}" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <form method="POST" action="{{ url_for('admin.reprovar_solicitacao', id=sol.id) }}">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">Reprovar Solicitação</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <p>Tem certeza que deseja reprovar <strong>{{ sol.company_name }}</strong>?</p>
+                                                <label class="form-label">Observações (opcional):</label>
+                                                <textarea name="notes" class="form-control" rows="3"></textarea>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                                <button type="submit" class="btn btn-danger">Reprovar</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5 text-muted">
+            <i class="bi bi-inbox display-1"></i>
+            <p class="mt-3">Nenhuma solicitação encontrada.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

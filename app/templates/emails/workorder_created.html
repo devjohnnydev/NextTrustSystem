@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <h2>Ordem de Serviço Gerada - {{ workorder.number }}</h2>
+    <p>Olá {{ user.name }},</p>
+    <p>Foi gerada uma Ordem de Serviço para seu chamado #{{ ticket.id }}.</p>
+    <p><strong>Técnico:</strong> {{ workorder.technician.user.name }}</p>
+    <p><strong>Tipo:</strong> {{ workorder.type }}</p>
+    {% if workorder.scheduled_start %}
+    <p><strong>Agendado para:</strong> {{ workorder.scheduled_start.strftime('%d/%m/%Y %H:%M') }}</p>
+    {% endif %}
+</body>
+</html>

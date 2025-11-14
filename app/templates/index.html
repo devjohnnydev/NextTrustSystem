@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}NextTrust - Bem-vindo{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <!-- Hero Section -->
+        <div class="text-center py-5">
+            <h1 class="display-3 fw-bold mb-4">
+                <span class="text-gradient">NextTrust</span>
+            </h1>
+            <p class="lead text-muted mb-4">
+                Sistema Inteligente de Gestão de Manutenção Multi-Empresa
+            </p>
+            <p class="text-muted mb-5">
+                Gerencie chamados, acompanhe Ordens de Serviço, monitore SLAs e avalie atendimentos com dashboards em tempo real.
+            </p>
+            
+            <div class="d-flex gap-3 justify-content-center">
+                <a href="{{ url_for('empresa.solicitar_cadastro') }}" class="btn btn-primary btn-lg">
+                    <i class="bi bi-building"></i> Cadastrar Empresa
+                </a>
+                <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-lg">
+                    <i class="bi bi-box-arrow-in-right"></i> Fazer Login
+                </a>
+            </div>
+        </div>
+
+        <!-- Features -->
+        <div class="row g-4 my-5">
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <i class="bi bi-ticket-perforated display-4 text-gradient mb-3"></i>
+                        <h5 class="card-title">Gestão de Chamados</h5>
+                        <p class="card-text text-muted">
+                            Abra e acompanhe chamados com priorização por cores e cálculo automático de SLA.
+                        </p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <i class="bi bi-clipboard-check display-4 text-gradient mb-3"></i>
+                        <h5 class="card-title">Ordens de Serviço</h5>
+                        <p class="card-text text-muted">
+                            Gere OS automaticamente, agende atendimentos remotos ou presenciais.
+                        </p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <i class="bi bi-graph-up display-4 text-gradient mb-3"></i>
+                        <h5 class="card-title">Dashboards Inteligentes</h5>
+                        <p class="card-text text-muted">
+                            Monitore métricas, SLA, NPS/CSAT e produtividade em tempo real.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Multi-tenant Info -->
+        <div class="card mt-5">
+            <div class="card-body">
+                <h4 class="card-title mb-3">
+                    <i class="bi bi-shield-check text-gradient"></i> Sistema Multi-Empresa
+                </h4>
+                <p class="text-muted mb-0">
+                    Cada empresa possui acesso isolado aos seus dados, com controle de usuários por perfil 
+                    (Admin, Gestor, Atendente, Técnico, Leitor). Aprovação de empresas pelo administrador 
+                    e gestão completa de equipes e técnicos.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

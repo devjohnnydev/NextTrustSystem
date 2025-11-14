@@ -1,0 +1,8 @@
+"""
+NextTrust - Blueprint de Administração
+"""
+from flask import Blueprint
+
+bp = Blueprint('admin', __name__)
+
+from app.blueprints.admin import routes

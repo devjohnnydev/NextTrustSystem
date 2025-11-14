@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+</head>
+<body>
+    <h2>Nova OS Atribuída - {{ workorder.number }}</h2>
+    <p>Olá {{ user.name }},</p>
+    <p>Uma nova Ordem de Serviço foi atribuída a você.</p>
+    <p><strong>Chamado:</strong> #{{ ticket.id }} - {{ ticket.title }}</p>
+    <p><strong>Tipo:</strong> {{ workorder.type }}</p>
+</body>
+</html>

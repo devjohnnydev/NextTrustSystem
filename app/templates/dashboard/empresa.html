@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Empresa - NextTrust{% endblock %}
+
+{% block content %}
+<h2><i class="bi bi-graph-up"></i> Dashboard - {{ company.name }}</h2>
+
+<div class="row mt-4">
+    <div class="col-md-3">
+        <div class="stat-card">
+            <h3>{{ total_tickets }}</h3>
+            <p>Total de Chamados</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <h3>{{ open_tickets }}</h3>
+            <p>Chamados em Aberto</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <h3>{% if csat %}{{ csat }}★{% else %}N/A{% endif %}</h3>
+            <p>Satisfação (CSAT)</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <h3>{{ avg_resolution_hours }}h</h3>
+            <p>Tempo Médio de Resolução</p>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-pie-chart"></i> Chamados por Status</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="statusChart"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-flag"></i> Chamados por Prioridade</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="priorityChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="bi bi-clock-history"></i> Chamados Recentes</h5>
+            </div>
+            <div class="card-body">
+                {% if tickets_recentes %}
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Título</th>
+                                <th>Prioridade</th>
+                                <th>Status</th>
+                                <th>Criado em</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ticket in tickets_recentes %}
+                            <tr>
+                                <td>{{ ticket.id }}</td>
+                                <td>{{ ticket.title }}</td>
+                                <td><span class="badge badge-{{ ticket.priority.value|lower }}">{{ ticket.priority.value }}</span></td>
+                                <td><span class="badge bg-secondary">{{ ticket.status.value.replace('_', ' ') }}</span></td>
+                                <td>{{ ticket.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted text-center">Nenhum chamado ainda</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Status Chart
+const statusCtx = document.getElementById('statusChart');
+new Chart(statusCtx, {
+    type: 'bar',
+    data: {
+        labels: [{% for status, count in tickets_por_status %}'{{ status.value.replace("_", " ") }}',{% endfor %}],
+        datasets: [{
+            label: 'Chamados',
+            data: [{% for status, count in tickets_por_status %}{{ count }},{% endfor %}],
+            backgroundColor: 'rgba(139, 92, 246, 0.7)'
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                labels: {
+                    color: '#CCD6F6'
+                }
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    color: '#CCD6F6'
+                }
+            },
+            x: {
+                ticks: {
+                    color: '#CCD6F6'
+                }
+            }
+        }
+    }
+});
+
+// Priority Chart
+const priorityCtx = document.getElementById('priorityChart');
+new Chart(priorityCtx, {
+    type: 'pie',
+    data: {
+        labels: [{% for priority, count in tickets_por_prioridade %}'{{ priority.value }}',{% endfor %}],
+        datasets: [{
+            data: [{% for priority, count in tickets_por_prioridade %}{{ count }},{% endfor %}],
+            backgroundColor: ['#DC2626', '#F59E0B', '#10B981']
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                labels: {
+                    color: '#CCD6F6'
+                }
+            }
+        }
+    }
+});
+</script>
+{% endblock %}
