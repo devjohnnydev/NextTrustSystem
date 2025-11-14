@@ -1,0 +1,325 @@
+construir um sistema multi-empresa para registrar solicitações e chamados de manutenção, com aprovação de empresas pelo admin, abertura e tratamento de chamados por prioridade com cor, geração de OS, acompanhamento por dashboards e avaliação por estrelas.
+
+1) Tecnologias & Padrões
+
+Backend: Python 3.12+, Flask, Flask-Login, Flask-Migrate (ou Alembic integrado), Flask-WTF, SQLAlchemy.
+
+DB: SQLite (arquivo app.db) — pronto para futura troca por PostgreSQL.
+
+Front-end: Jinja2 + Bootstrap 5 + HTMX (para interações rápidas) + Chart.js (dashboards).
+
+Autenticação: Flask-Login (email + senha), hashing com werkzeug.security.
+
+Arquitetura: MVC (blueprints: auth, admin, empresa, chamados, tecnicos, dashboard, api).
+
+I18N/L10N: pt-BR (datas, moeda), timezone America/Sao_Paulo.
+
+Env: .env com SECRET_KEY; config separada (dev/prod).
+
+Email: Flask-Mail (SMTP configurável) — envio de OS, notificações e reset de senha.
+
+Logs/Auditoria: logging em arquivo + tabela AuditLog.
+
+2) Perfis e Permissões
+
+ADMIN do sistema (superusuário): aprova/reprova empresas; cadastra/edita técnicos; define SLAs e catálogos; gerencia usuários; vê todos os dashboards globais; configura templates de email e categorias de manutenção.
+
+GESTOR DA EMPRESA (após aprovação): gerencia dados da sua empresa, usuários internos, abre chamados, acompanha OS, avalia, acessa dashboards da própria empresa.
+
+ATENDENTE (empresa): abre/atualiza chamados, responde ao cliente, agenda, anexa arquivos.
+
+TÉCNICO (cadastrado pelo ADMIN): visualiza e executa OS atribuídas, indica remoto/presencial, registra atendimento, tempo gasto, materiais, conclusão e laudo.
+
+LEITOR/CLIENTE (opcional): visualiza chamados e OS da própria empresa.
+
+Regra multi-tenant: todo dado de empresa é isolado por company_id.
+
+3) Fluxos Principais
+3.1 Cadastro & Aprovação de Empresa
+
+Empresa envia solicitação de cadastro (formulário com dados completos).
+
+ADMIN analisa e aprova (ou reprova) a empresa.
+
+Só após a aprovação a empresa consegue abrir chamados e criar seus usuários.
+
+3.2 Abertura de Chamado
+
+Campos: título, descrição, categoria (TI/rede/servidor/… configurável), prioridade (URGENTE/MÉDIA/BAIXA) com cores (vermelho/laranja/verde), anexos, local, contato, preferências de janela de atendimento.
+
+Ao criar: status = ABERTO; SLA é calculado conforme prioridade e categoria; notificação por email.
+
+3.3 Triagem e Atendimento
+
+Técnico (ou atendente) responde quando fará a manutenção e se será Remota ou Presencial (agenda).
+
+Sistema gera OS (Ordem de Serviço) com número sequencial, técnico responsável (previamente cadastrado pelo ADMIN), tipo de atendimento, previsão, checklist.
+
+Envia OS por email ao solicitante/gestor e mostra na área logada.
+
+3.4 Execução & Encerramento
+
+Técnico registra: início/fim, materiais, solução, fotos/anexos, deslocamento (se presencial), tempo total.
+
+Status: ABERTO → EM ATENDIMENTO → PENDENTE (aguardando cliente/peça) → RESOLVIDO → ENCERRADO.
+
+Ao encerrar, cliente recebe pedido de avaliação (1–5 estrelas + comentário).
+
+3.5 Pós-atendimento
+
+Dashboards atualizam métricas; feedback alimenta gráficos de satisfação.
+
+Exportações CSV/Excel; endpoints REST para BI.
+
+4) Dashboards & Métricas
+
+Globais (ADMIN):
+
+Tempo médio de abertura (solicitação → chamado) e de primeira resposta.
+
+Chamados por dia/semana/mês, por prioridade, por categoria.
+
+Ranking de empresas que mais abrem chamados.
+
+SLA: % dentro/prazo vs. fora do prazo.
+
+NPS/CSAT: média de estrelas, distribuição, tendência.
+
+Por Empresa (gestor):
+
+Meus chamados (status), tempo de resposta/solução, satisfação média, top causas, atendimento por técnico, heatmap temporal.
+
+Por Técnico (interno):
+
+Chamados atribuídos, produtividade (atend. por período), taxa SLA, tempo médio de execução.
+
+5) Regras de Negócio & SLA
+
+Priorização com cores:
+
+URGENTE (vermelho): SLA resposta ≤ 1h; SLA solução ≤ 8h.
+
+MÉDIA (laranja): resposta ≤ 4h; solução ≤ 24h.
+
+BAIXA (verde): resposta ≤ 8h; solução ≤ 72h.
+
+Alertas automáticos por email quando SLA estiver a 75% do limite e quando estourar.
+
+Mudança de prioridade re-calcula SLA.
+
+Chamado só vira ENCERRADO após avaliação ou decurso de X dias sem resposta do cliente (config).
+
+6) Modelagem de Dados (SQLAlchemy)
+
+Crie modelos com relacionamentos, índices e validações básicas:
+
+User(id, name, email unique, password_hash, role: Enum[ADMIN,GESTOR,ATENDENTE,TECNICO,LEITOR], is_active, company_id FK nullable para admins, created_at)
+
+Company(id, name, cnpj, ie/opcional, email, phone, address, approved: bool, approved_at, created_at)
+
+CompanyRequest(id, company_name, cnpj, email, phone, address, status: Enum[PENDENTE,APROVADA,REPROVADA], created_at, decided_at, decided_by)
+
+Technician(id, user_id FK, skills JSON, active, created_at)
+
+Ticket(id, company_id, created_by FK User, title, description, category, priority Enum[URGENTE,MEDIA,BAIXA], priority_color, status Enum[ABERTO,EM_ATENDIMENTO,PENDENTE,RESOLVIDO,ENCERRADO], sla_response_at, sla_resolution_at, first_response_at, resolved_at, closed_at, location, attachments JSON, created_at, updated_at)
+
+TicketUpdate(id, ticket_id, author_id, message, new_status nullable, new_priority nullable, mode Enum[REMOTO,PRESENCIAL] nullable, scheduled_at nullable, attachments JSON, created_at)
+
+WorkOrder(id, ticket_id, number unique, technician_id, type Enum[REMOTO,PRESENCIAL], scheduled_start, scheduled_end, started_at, finished_at, travel_km, materials JSON, report_text, created_at)
+
+Rating(id, ticket_id unique, stars int 1..5, comment, created_by, created_at)
+
+Notification(id, user_id, subject, body, channel Enum[EMAIL,IN_APP], sent_at, status Enum[OK,ERRO], meta JSON)
+
+AuditLog(id, user_id, action, entity, entity_id, before JSON, after JSON, created_at)
+
+Índices sugeridos: (Ticket.company_id, Ticket.status), (Ticket.priority), (WorkOrder.technician_id), (Rating.stars).
+
+7) Telas (Jinja + Bootstrap)
+
+Público: Landing + “Solicitar cadastro de empresa”.
+
+Auth: Login, Esqueci a senha.
+
+Admin:
+
+Lista/Análise de solicitações (aprovar/reprovar).
+
+Empresas, Usuários, Técnicos (CRUD).
+
+Catálogo (categorias), SLAs (CRUD), templates de email.
+
+Dashboard global.
+
+Empresa (Gestor/Atendente):
+
+Meu perfil e dados da empresa (somente leitura se gestor não permitir).
+
+Abrir Chamado (form).
+
+Meus chamados (filtros: status, prioridade, período; cores nas prioridades).
+
+Visualizar/Comentar/Anexar; acompanhar OS.
+
+Avaliar atendimento (modal 1–5 estrelas).
+
+Dashboard da empresa.
+
+Técnico:
+
+Minhas OS (kanban: ABERTO/EM ATENDIMENTO/PENDENTE/RESOLVIDO).
+
+Agenda (lista) e detalhes da OS; iniciar/pausar/finalizar; gerar laudo.
+
+8) API (Blueprint /api/v1)
+
+Use JWT opcional ou sessão + CSRF para chamadas HTMX.
+
+POST /auth/login
+
+POST /companies/requests (solicitação de cadastro)
+
+GET /admin/companies/requests, PATCH /admin/companies/requests/{id}
+
+GET/POST /tickets (empresa), GET /tickets/{id}, PATCH /tickets/{id}
+
+POST /tickets/{id}/updates
+
+POST /tickets/{id}/workorders (gera OS), PATCH /workorders/{id}
+
+POST /tickets/{id}/rating
+
+GET /reports/dashboard (parâmetros: escopo=global|company, período)
+
+GET /exports/tickets.csv, GET /exports/ratings.csv
+
+Paginação: ?page=&page_size=.
+Ordenação: ?sort=created_at:desc.
+Filtros multi-tenant automáticos por company_id (exceto ADMIN).
+
+9) Notificações & Emails
+
+Ao aprovar empresa → email de boas-vindas com instruções.
+
+Ao abrir chamado → confirmação + SLA previsto.
+
+Ao agendar OS → envia OS com número, técnico, data/hora, remoto/presencial.
+
+Ao estourar SLA → alerta para gestor e admin.
+
+Ao encerrar chamado → link de avaliação (expira em X dias).
+
+Templates de email em Jinja, personalizáveis por ADMIN.
+
+10) Segurança & Qualidade
+
+CSRF em formulários; validação forte (email, CNPJ, arquivos permitidos).
+
+Limite de tamanho de upload; extensões seguras (pdf, jpg, png, txt, csv).
+
+Rate limit básico nas rotas públicas (opcional Flask-Limiter).
+
+Auditoria completa em AuditLog para ações críticas.
+
+Testes: unitários (pytest) para modelos/serviços; testes de rotas (login, fluxo de chamado, avaliação).
+
+11) Métricas Calculadas
+
+Tempo de abertura: solicitação→aprovação→primeiro chamado (por empresa).
+
+Tempo de primeira resposta (ticket→primeira interação).
+
+Tempo de resolução (ticket→resolvido/encerrado).
+
+Cumprimento de SLA (%).
+
+CSAT/NPS via estrelas + conversão (e.g., 4–5 promotores, 3 neutros, 1–2 detratores).
+
+12) Melhorias Pedidas (extra)
+
+Multi-tipo de manutenção (não só TI): categorias configuráveis.
+
+Campos customizáveis por categoria (admin define).
+
+Clonar chamado e reabrir chamado com histórico.
+
+Etiquetas/tags por chamado.
+
+Exportações CSV e integração futura com Power BI.
+
+API Keys por empresa para integrações.
+
+Modo escuro e acessibilidade (aria-labels).
+
+13) Estrutura de Pastas
+app/
+  __init__.py
+  config.py
+  extensions.py        # db, login_manager, mail, migrate
+  models/              # company.py, user.py, ticket.py, ...
+  services/            # sla.py, notify.py, files.py
+  blueprints/
+    auth/
+    admin/
+    empresa/
+    chamados/
+    tecnicos/
+    dashboard/
+    api/
+  templates/
+    base.html
+    auth/*.html
+    admin/*.html
+    empresa/*.html
+    chamados/*.html
+    tecnicos/*.html
+    dashboard/*.html
+    emails/*.html
+  static/
+    css/, js/, img/
+migrations/
+tests/
+.env.example
+run.py
+
+14) Comandos & Seeds
+
+flask db init && flask db migrate -m "init" && flask db upgrade
+
+Comando seed para:
+
+criar ADMIN padrão (admin@sys.local / admin123);
+
+categorias (rede, servidor, hardware, software, outros);
+
+SLAs padrão por prioridade;
+
+empresa demo aprovada + gestor demo;
+
+5 tickets fictícios para gráficos.
+
+15) Critérios de Aceite (Resumo)
+
+Fluxo de solicitação → aprovação funcionando e obrigatório antes de abrir chamado.
+
+Abertura de chamado com prioridades coloridas e cálculo de SLA.
+
+Técnico consegue definir remoto/presencial, agenda e gerar OS com número.
+
+Email enviado em: aprovação, abertura, agendamento/OS, SLA prestes a estourar/estourado, encerramento (pedido de avaliação).
+
+Avaliação por estrelas armazenada e refletida nos gráficos de satisfação.
+
+Dashboards (global e por empresa) com métricas pedidas.
+
+Export CSV de chamados e avaliações.
+
+Multi-tenant: empresa enxerga apenas seus dados.
+
+Testes básicos passando; logs e auditoria ativos.
+
+Entregue também (no repositório)
+
+README.md com instruções de setup (Windows/Linux/Mac), .env.example, comandos de migração, usuário admin, e screenshots dos principais fluxos.
+
+Scripts de seed e dados de exemplo.
